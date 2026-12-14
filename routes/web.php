@@ -2,8 +2,10 @@
 
 use Illuminate\Support\Facades\Route;
 
-// Route::get('/', function () {
-//     return view('welcome');
-// });
+use App\Http\Controllers\TaskController;
 
 Route::view('/', 'app');
+
+Route::group(['prefix' => 'tarefas', 'as' => 'tasks.'], function () {
+    Route::get('/', [TaskController::class, 'index'])->name('index');
+});
