@@ -25,8 +25,10 @@ const statusFiltro = ref('');
 const buscaTexto = ref('');
 
 const mostrarModal = ref(false);
+const editandoId = ref(null);
 const salvando = ref(false);
 const erroSalvar = ref('');
+const erroLista = ref('');
 const statusPadrao = props.statusOptions[0]?.value ?? 'pending';
 
 const form = ref({
@@ -41,15 +43,44 @@ function formatarStatus(valor) {
   return encontrado ? encontrado.label : valor;
 }
 
+function formatarDataBr(data) {
+  if (!data) return '';
+  const parteData = String(data).split('T')[0].slice(0, 10);
+  const partes = parteData.split('-');
+  if (partes.length !== 3) return parteData;
+  const [ano, mes, dia] = partes;
+  return `${dia}/${mes}/${ano}`;
+}
+
+function formatarTituloComData(item) {
+  const titulo = item.title ?? '';
+  const dataFormatada = formatarDataBr(item.date);
+  return dataFormatada ? `${dataFormatada} - ${titulo}` : titulo;
+}
+
 function abrirModal() {
+  editandoId.value = null;
   erroSalvar.value = '';
   form.value = { title: '', description: '', date: '', status: statusPadrao };
+  mostrarModal.value = true;
+}
+
+function abrirModalEditar(item) {
+  editandoId.value = item.id;
+  erroSalvar.value = '';
+  form.value = {
+    title: item.title ?? '',
+    description: item.description ?? '',
+    date: item.date ? String(item.date).slice(0, 10) : '',
+    status: item.status ?? statusPadrao,
+  };
   mostrarModal.value = true;
 }
 
 function fecharModal() {
   if (!salvando.value) {
     mostrarModal.value = false;
+    editandoId.value = null;
     erroSalvar.value = '';
   }
 }
@@ -58,7 +89,18 @@ function obterCsrfToken() {
   return document.querySelector('meta[name="csrf-token"]')?.getAttribute('content') ?? '';
 }
 
+function headersJson(comCsrf = false) {
+  const csrf = comCsrf ? obterCsrfToken() : '';
+  return {
+    'Content-Type': 'application/json',
+    Accept: 'application/json',
+    'X-Requested-With': 'XMLHttpRequest',
+    ...(csrf ? { 'X-CSRF-TOKEN': csrf } : {}),
+  };
+}
+
 async function load() {
+  erroLista.value = '';
   const params = new URLSearchParams();
 
   if (statusFiltro.value.trim()) {
@@ -73,10 +115,7 @@ async function load() {
   const url = query ? `${props.endpoint}/listar?${query}` : `${props.endpoint}/listar`;
 
   const response = await fetch(url, {
-    headers: {
-      Accept: 'application/json',
-      'X-Requested-With': 'XMLHttpRequest',
-    },
+    headers: headersJson(false),
   });
 
   if (!response.ok) {
@@ -92,9 +131,9 @@ async function extrairErro(response) {
     const data = await response.json();
     const primeiroCampo = data?.errors && Object.values(data.errors)[0];
     if (Array.isArray(primeiroCampo)) return primeiroCampo[0];
-    return primeiroCampo || data?.message || 'Falha ao salvar o registro.';
+    return primeiroCampo || data?.message || 'Falha ao processar a solicitação.';
   } catch {
-    return 'Falha ao salvar o registro.';
+    return 'Falha ao processar a solicitação.';
   }
 }
 
@@ -109,17 +148,14 @@ async function salvarRegistro() {
     status: form.value.status,
   };
 
-  const headers = {
-    'Content-Type': 'application/json',
-    Accept: 'application/json',
-    'X-Requested-With': 'XMLHttpRequest',
-    ...(obterCsrfToken() ? { 'X-CSRF-TOKEN': obterCsrfToken() } : {}),
-  };
+  const isEdicao = editandoId.value !== null;
+  const url = isEdicao ? `${props.endpoint}/${editandoId.value}` : props.endpoint;
+  const method = isEdicao ? 'PUT' : 'POST';
 
   try {
-    const response = await fetch(props.endpoint, {
-      method: 'POST',
-      headers,
+    const response = await fetch(url, {
+      method,
+      headers: headersJson(true),
       body: JSON.stringify(payload),
     });
 
@@ -127,19 +163,36 @@ async function salvarRegistro() {
       throw new Error(await extrairErro(response));
     }
 
-    const texto = await response.text();
-    const parsed = texto ? JSON.parse(texto) : null;
-    const criado = parsed?.data ?? parsed;
-
-    if (criado && typeof criado === 'object' && !Array.isArray(criado)) {
-      itens.value = [criado, ...itens.value];
-    }
-
+    await load();
     mostrarModal.value = false;
+    editandoId.value = null;
   } catch (err) {
     erroSalvar.value = err?.message || 'Erro inesperado ao salvar.';
   } finally {
     salvando.value = false;
+  }
+}
+
+async function excluirItem(item) {
+  if (!confirm(`Deseja excluir "${item.title}"?`)) {
+    return;
+  }
+
+  erroLista.value = '';
+
+  try {
+    const response = await fetch(`${props.endpoint}/${item.id}`, {
+      method: 'DELETE',
+      headers: headersJson(true),
+    });
+
+    if (!response.ok) {
+      throw new Error(await extrairErro(response));
+    }
+
+    await load();
+  } catch (err) {
+    erroLista.value = err?.message || 'Erro inesperado ao excluir.';
   }
 }
 
@@ -185,6 +238,10 @@ onMounted(load);
       </button>
     </div>
 
+    <p v-if="erroLista" class="text-sm text-red-600 mb-3">
+      {{ erroLista }}
+    </p>
+
     <p v-if="itens.length === 0" class="text-sm text-gray-500">
       Nenhum registro encontrado.
     </p>
@@ -192,18 +249,29 @@ onMounted(load);
     <ul v-else class="divide-y border rounded">
       <li v-for="item in itens" :key="item.id" class="p-4 flex items-start justify-between gap-4">
         <div class="space-y-1">
-          <div class="font-medium">{{ item.title }}</div>
+          <div class="font-medium">{{ formatarTituloComData(item) }}</div>
           <p v-if="item.description" class="text-sm text-gray-600 whitespace-pre-line">
             {{ item.description }}
           </p>
-          <div v-if="item.date" class="text-xs text-gray-500">
-            Data: {{ item.date }}
-          </div>
         </div>
-        <div class="flex items-center gap-3 shrink-0">
+        <div class="flex items-center gap-2 shrink-0">
           <span v-if="item.status" class="text-xs px-2 py-0.5 rounded bg-gray-100 text-gray-700">
             {{ formatarStatus(item.status) }}
           </span>
+          <button
+            type="button"
+            @click="abrirModalEditar(item)"
+            class="px-2.5 py-1 text-xs border rounded bg-white hover:bg-gray-100 cursor-pointer"
+          >
+            Editar
+          </button>
+          <button
+            type="button"
+            @click="excluirItem(item)"
+            class="px-2.5 py-1 text-xs border border-red-300 text-red-600 rounded bg-white hover:bg-red-50 cursor-pointer"
+          >
+            Excluir
+          </button>
         </div>
       </li>
     </ul>
@@ -217,7 +285,9 @@ onMounted(load);
         class="bg-white border rounded-lg w-full max-w-md p-5 space-y-4"
       >
         <div class="flex items-center justify-between">
-          <h2 class="text-lg font-semibold">Novo registro</h2>
+          <h2 class="text-lg font-semibold">
+            {{ editandoId !== null ? 'Editar registro' : 'Novo registro' }}
+          </h2>
           <button
             type="button"
             @click="fecharModal"

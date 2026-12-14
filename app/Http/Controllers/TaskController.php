@@ -46,8 +46,34 @@ class TaskController extends Controller
     {
         try {
             return response()->json([ 'data' => $this->service->store($request->all()) ], 201);
-        } catch (ValidationException $validationException) {
-            throw $validationException;
+        } catch (BaseException $exception) {
+            $message = __($exception->getMessage());
+        } catch (\Throwable $th) {
+            $message = __(self::DEFAULT_CONTROLLER_ERROR);
+        }
+
+        return response()->json(['message' => $message], 500);
+    }
+
+    public function update(int $id, UpdateRequest $request)
+    {
+        try {
+            return response()->json([ 'data' => $this->service->update($id, $request->all()) ], 203);
+        } catch (BaseException $exception) {
+            $message = __($exception->getMessage());
+        } catch (\Throwable $th) {
+            $message = __(self::DEFAULT_CONTROLLER_ERROR);
+        }
+
+        return response()->json(['message' => $message], 500);
+    }
+
+    public function destroy(int $id, Request $request)
+    {
+        try {
+            $this->service->delete($id);
+
+            return response()->json(['message' => 'Data succefully removed'], 204);
         } catch (BaseException $exception) {
             $message = __($exception->getMessage());
         } catch (\Throwable $th) {

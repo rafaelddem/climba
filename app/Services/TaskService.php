@@ -41,4 +41,28 @@ class TaskService
 
         return [];
     }
+
+    public function update(int $id, array $input)
+    {
+        try {
+            $task = $this->repository->update($id, $input);
+
+            return new TaskResource($task);
+        } catch (BaseException $exception) {
+            throw $exception;
+        } catch (\Throwable $th) {
+            throw new ServiceException();
+        }
+    }
+
+    public function delete(int $id)
+    {
+        try {
+            return $this->repository->delete($id);
+        } catch (BaseException $exception) {
+            throw $exception;
+        } catch (\Throwable $th) {
+            throw new ServiceException();
+        }
+    }
 }

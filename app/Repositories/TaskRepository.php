@@ -35,4 +35,29 @@ class TaskRepository
             throw new RepositoryException();
         }
     }
+
+    public function update(int $id, array $attributes)
+    {
+        try {
+            $model = Task::findOrFail($id);
+            $model->update($attributes);
+
+            return $model;
+        } catch (ModelNotFoundException $exception) {
+            throw new RepositoryException('The reported record was not found.', $exception->getCode(), $exception);
+        } catch (\Throwable $th) {
+            throw new RepositoryException();
+        }
+    }
+
+    public function delete(int $id)
+    {
+        try {
+            Task::findOrFail($id)->delete($id);
+        } catch (ModelNotFoundException $exception) {
+            throw new RepositoryException('The reported record was not found.', $exception->getCode(), $exception);
+        } catch (\Throwable $th) {
+            throw new RepositoryException();
+        }
+    }
 }
