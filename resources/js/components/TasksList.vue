@@ -322,7 +322,7 @@ onMounted(load);
           </div>
 
           <div>
-            <label class="block text-sm mb-1">Data (opcional)</label>
+            <label class="block text-sm mb-1">Data Prevista (opcional)</label>
             <input
               v-model="form.date"
               type="date"

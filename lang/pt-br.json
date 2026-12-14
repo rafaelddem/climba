@@ -1,0 +1,14 @@
+{
+    "An error occurred while performing the action. Please try again or contact support.": "Um erro ocorreu ao tentar executar a solitação. Favor entrar em contato com o suporte.",
+    "An error was encountered while trying to apply the rules required for the action. Please try again or contact support.": "Um erro ocorreu ao tentar executar as regras necessárias para essa solitação. Favor entrar em contato com o suporte.",
+    "An error occurred while trying to perform the action on the database. Please try again or contact support.": "Um erro ocorreu ao tentar salvar os dados relativos a solitação. Favor entrar em contato com o suporte.",
+
+    "Title": "Título",
+    "Description": "Descrição",
+    "Date": "Data",
+    "Status": "Status",
+
+    "The reported record was not found.": "O registro não foi encontrado",
+
+    "": ""
+}

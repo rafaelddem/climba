@@ -16,4 +16,14 @@ class StoreRequest extends FormRequest
             'status' => 'nullable|in:' . implode(',', TaskStatus::values()),
         ];
     }
+
+    public function messages()
+    {
+        return [
+            'title.required' => __('validation.required', ['attribute' => __('Name')]),
+            'title.between' => __('validation.between', ['attribute' => __('Name')]),
+            'date.date' => __('validation.date', ['attribute' => __('Date')]),
+            'status.in' => __('validation.in', ['attribute' => 'Status']),
+        ];
+    }
 }
